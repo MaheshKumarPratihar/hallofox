@@ -16,3 +16,4 @@ web/dist/
 *.pem
 *.key
 .playwright-cli/
+web/next-env.d.ts

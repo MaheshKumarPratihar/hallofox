@@ -1,0 +1,56 @@
+.audio-notice {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(90%, 420px);
+  border-radius: 12px;
+  background: var(--ink);
+  color: white;
+  padding: 12px 16px;
+  pointer-events: none;
+  text-align: center;
+  font:
+    700 14px/1.45 Nunito,
+    sans-serif;
+  letter-spacing: normal;
+}
+.lesson .audio-notice {
+  bottom: 15px;
+}
+.lesson .listening-text {
+  text-align: center;
+  margin: -8px 0 10px;
+}
+.lesson .listening-text button {
+  font-size: 14px;
+  color: #256aa2;
+  text-decoration: underline;
+}
+.lesson .listening-text p {
+  font-size: 19px;
+  color: var(--ink);
+}
+.lesson .option,
+.lesson #answer button,
+.lesson #bank button,
+.lesson .feedback p,
+.lesson .hint p {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.lesson .feedback > div {
+  min-width: 0;
+}
+.lesson .audio:disabled {
+  opacity: 0.5;
+}
+.lesson .recorder {
+  margin: 22px 0 0;
+}
+.lesson #playback audio {
+  display: block;
+  margin-inline: auto;
+}
