@@ -189,7 +189,10 @@ function Account({
       } else {
         const { error } = await client.auth.signInWithOAuth({
           provider: "google",
-          options: { redirectTo: location.origin + "/" },
+          options: {
+            redirectTo: location.origin + "/",
+            queryParams: { prompt: "select_account" },
+          },
         });
         if (error) throw error;
       }
@@ -227,9 +230,15 @@ function Account({
       <h3 className="mt-2">Account and sync</h3>
       {client && accountId ? (
         <>
+          {connection.email && (
+            <p className="break-all">
+              Signed in as <bdi>{connection.email}</bdi>
+            </p>
+          )}
           <p>
-            Your Google account has its own progress. Use Backups to bring in
-            device-only study.
+            {status === "Account restricted"
+              ? "Cloud sync is unavailable for this account. Export a backup before signing out, then check your invitation."
+              : "Use Backups to import your device-only progress. On shared devices, use separate browser profiles for privacy."}
           </p>
           {collision ? (
             <div className="stack preview">
@@ -260,7 +269,7 @@ function Account({
       ) : (
         <p>
           {client
-            ? "Your progress stays on this device until you choose to import it after sign-in."
+            ? "Use your invited Google email. Your first sign-in creates your account. Device-only progress stays separate until you import it."
             : "This edition saves to this browser. Use Backups to move your progress between devices."}
         </p>
       )}

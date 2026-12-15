@@ -13,9 +13,26 @@ import {
 } from "./storage";
 import { merge, sameUser } from "./merge";
 
-export type Connection = { client?: SupabaseClient; accountId?: string };
+export type Connection = {
+  client?: SupabaseClient;
+  accountId?: string;
+  email?: string;
+};
+
+// Supabase consumes a valid PKCE code before INITIAL_SESSION. Never display
+// provider-supplied error text or leave failed sign-in details in history.
+function failedSignIn() {
+  const params = new URLSearchParams(location.search);
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  return ["error", "error_code", "error_description", "code"].some(
+    (key) => params.has(key) || fragment.has(key),
+  );
+}
 
 export function useConnection() {
+  // React can restart the effect during development. A Google callback code
+  // can be exchanged only once, so reuse the client across subscriptions.
+  const supabase = useRef<SupabaseClient>(undefined);
   const [connection, setConnection] = useState<Connection>();
   const [offline, setOffline] = useState(false);
   const [warning, setWarning] = useState("");
@@ -45,18 +62,28 @@ export function useConnection() {
     try {
       if (!key.startsWith("sb_publishable_"))
         throw Error("Invalid configuration");
-      const client = createClient(url, key, {
+      const client = (supabase.current ??= createClient(url, key, {
         auth: { flowType: "pkce", detectSessionInUrl: true },
-      });
+      }));
       const {
         data: { subscription },
       } = client.auth.onAuthStateChange((event, session) => {
+        if (event === "INITIAL_SESSION" && failedSignIn()) {
+          history.replaceState(history.state, "", location.pathname);
+          setWarning(
+            "Google sign-in didn’t finish. Try again with your invited Google account or ask the organizer to check your email address.",
+          );
+        }
         if (
           event === "INITIAL_SESSION" ||
           event === "SIGNED_IN" ||
           event === "SIGNED_OUT"
         ) {
-          setConnection({ client, accountId: session?.user.id });
+          setConnection({
+            client,
+            accountId: session?.user.id,
+            email: session?.user.email,
+          });
         }
       });
       // The network must never be required to reach local lessons.
@@ -149,6 +176,10 @@ export function useProfile({ accountId: id, client }: Connection) {
       }
       busy.current = true;
       setStatus("Syncing…");
+      function restricted() {
+        setCollision(undefined);
+        setStatus("Account restricted");
+      }
       try {
         const { data: row, error } = await client
           .from("progress")
@@ -156,7 +187,18 @@ export function useProfile({ accountId: id, client }: Connection) {
           .eq("user_id", id)
           .maybeSingle();
         if (!alive.current) return;
+        if (error?.code === "42501") return restricted();
         if (error) throw error;
+        if (!row) {
+          // RLS hides a revoked account's row. Check membership before
+          // treating the absence as a first sync or a missing cloud copy.
+          const access = await client.rpc("is_owner");
+          if (!alive.current) return;
+          if (access.error?.code === "42501" || access.data === false)
+            return restricted();
+          if (access.error || access.data !== true)
+            throw Error("Unable to verify sync access");
+        }
         const revision: number = row?.revision ?? 0;
         const remote = row
           ? decodeBackup(JSON.stringify(row.data))
@@ -198,10 +240,7 @@ export function useProfile({ accountId: id, client }: Connection) {
             .select("revision")
             .maybeSingle();
           if (!alive.current) return;
-          if (problem?.code === "42501") {
-            setStatus("Account restricted");
-            return;
-          }
+          if (problem?.code === "42501") return restricted();
           if (problem?.code === "23505" || (!problem && !data)) {
             queue();
             return;

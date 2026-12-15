@@ -147,3 +147,19 @@ do $$ begin
 end $$;
 rollback;
 \echo 'Passed owner enrollment, RLS, stale-write and daily reminder checks'
+
+-- Upgrade an existing project. Keep the fixture and all test data local.
+alter table auth.users
+  add column email text,
+  add column raw_app_meta_data jsonb,
+  add column email_confirmed_at timestamptz,
+  add column is_anonymous boolean not null default false;
+insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at)
+  values ('00000000-0000-4000-8000-000000000001','First@example.invalid','{"provider":"google"}',now());
+insert into hallofox_private.owner(user_id) select id from auth.users;
+insert into hallofox_private.enrollment(email) values ('friend@example.invalid');
+insert into public.progress select id,
+  '{"name":"First","level":"A1","goal":30,"xp":{},"done":[],"saved":["w1"],"review":[],"resume":{}}',7
+  from auth.users;
+\ir ../migrations/003_members.sql
+\ir members.sql

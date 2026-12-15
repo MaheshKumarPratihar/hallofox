@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { runInNewContext } from "node:vm";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -92,9 +93,8 @@ test("the service worker drops stale alerts and opens only a same-origin lesson 
 
 // Exercise the deployed entry point with only local test doubles for the database
 // and push service. No network, Deno installation, Google or Supabase account.
-test("scheduler checks a private token for each channel before it can claim a day", async () => {
+async function scheduler() {
   const { buildSync } = await import("esbuild");
-  const { randomUUID, timingSafeEqual } = await import("node:crypto");
   const { fileURLToPath } = await import("node:url");
   const script = buildSync({
     entryPoints: [
@@ -109,8 +109,8 @@ test("scheduler checks a private token for each channel before it can claim a da
     write: false,
   }).outputFiles[0].text;
   const env = {
-    REMINDER_OWNER_ID: randomUUID(),
     REMINDER_SITE_URL: "https://practice.example.org/",
+    EMAIL_BATCH_SECRET: randomUUID(),
     EMAIL_JOB_SECRET: randomUUID(),
     PUSH_JOB_SECRET: randomUUID(),
     VAPID_PRIVATE_KEY: randomUUID(),
@@ -118,14 +118,18 @@ test("scheduler checks a private token for each channel before it can claim a da
     SUPABASE_URL: "https://example.invalid",
     SUPABASE_SECRET_KEYS: JSON.stringify({ default: randomUUID() }),
   };
-  let handle, claim;
+  let handle;
+  const members = [];
+  const claims = new Map();
   const calls = [],
     sent = [],
     removed = [];
   const db = {
     rpc: async (name, args) => {
       calls.push([name, args]);
-      return { data: claim };
+      if (name === "reminder_members") return { data: members };
+      assert.equal(name, "claim_reminder");
+      return { data: claims.get(args.p_owner) };
     },
     from: () => ({
       delete: () => ({
@@ -158,7 +162,9 @@ test("scheduler checks a private token for each channel before it can claim a da
     },
     fetch: async (url, options) => {
       sent.push([url, options]);
-      return new Response(null, { status: 410 });
+      return new Response(null, {
+        status: url.endsWith("/expired") ? 410 : 201,
+      });
     },
   });
   const request = (channel, token) =>
@@ -166,39 +172,142 @@ test("scheduler checks a private token for each channel before it can claim a da
       new Request("https://example.invalid", {
         method: "POST",
         headers: { "x-reminder-channel": channel, "x-reminder-token": token },
+        body: JSON.stringify({ to: "other@example.invalid" }),
       }),
     );
-  assert.equal((await request("email", "")).status, 401);
-  assert.equal((await request("push", env.EMAIL_JOB_SECRET)).status, 401);
-  assert.equal((await request("email", env.PUSH_JOB_SECRET)).status, 401);
-  assert.equal(calls.length, 0);
-  assert.equal((await request("email", env.EMAIL_JOB_SECRET)).status, 204);
-  assert.equal(calls[0][1].p_owner, env.REMINDER_OWNER_ID);
+  return { request, env, calls, sent, removed, members, claims };
+}
 
-  claim = {
-    level: "A1",
+function claim(level = "A1") {
+  return {
+    level,
     done: [],
     resume: {},
     expires: Date.now() + 60000,
     preference: randomUUID(),
   };
-  const email = await (await request("email", env.EMAIL_JOB_SECRET)).json();
-  assert.equal(email.title, titles["A1-0"]);
-  assert.equal(
-    email.settings,
-    "https://practice.example.org/?settings=reminders",
-  );
-  assert.equal(email.url, "https://practice.example.org/?lesson=A1-0");
-  assert.equal(email.user_id, undefined);
+}
+
+test("scheduler rejects missing, crossed and legacy secrets before reading accounts", async () => {
+  const { request, env, calls } = await scheduler();
+  assert.equal((await request("email", "")).status, 401);
+  assert.equal((await request("email", env.EMAIL_JOB_SECRET)).status, 401);
+  assert.equal((await request("push", env.EMAIL_BATCH_SECRET)).status, 401);
+  assert.equal((await request("email", env.PUSH_JOB_SECRET)).status, 401);
+  assert.equal(calls.length, 0);
+  assert.equal((await request("email", env.EMAIL_BATCH_SECRET)).status, 204);
+  assert.equal(calls[0][0], "reminder_members");
+  assert.equal(calls[0][1].p_channel, "email");
+});
+
+test("email routes only due lessons to each confirmed address, one message per person", async () => {
+  const { request, env, members, claims, sent } = await scheduler();
+  for (const name of ["first", "second", "early", "expired"]) {
+    members.push({ user_id: randomUUID(), email: name + "@example.invalid" });
+  }
+  claims.set(members[0].user_id, claim());
+  claims.set(members[1].user_id, claim("B1"));
+  claims.set(members[3].user_id, { ...claim(), expires: 0 });
+  const result = await request("email", env.EMAIL_BATCH_SECRET);
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  const batch = await result.json();
+  assert.equal(batch.failed, false);
+  assert.equal(batch.messages.length, 2);
+  for (const [index, lesson] of ["A1-0", "B1-0"].entries()) {
+    const { user_id, email } = members[index];
+    assert.deepEqual(batch.messages[index], {
+      to: email,
+      title: titles[lesson],
+      settings: "https://practice.example.org/?settings=reminders",
+      url: "https://practice.example.org/?lesson=" + lesson,
+      expires: claims.get(user_id).expires,
+    });
+  }
   assert.equal(sent.length, 0);
 
-  claim.subscription = { endpoint: "https://fcm.googleapis.com/synthetic" };
-  assert.equal((await request("push", env.PUSH_JOB_SECRET)).status, 204);
-  assert.equal(sent.length, 1);
+  // Exercise the actual delivery example against a stub mail service.
+  const guide = readFileSync(
+    new URL("../../docs/reminders.md", import.meta.url),
+    "utf8",
+  );
+  const script = guide.split("```js\n")[1].split("```")[0];
+  const mail = [];
+  runInNewContext(script + "\ncheckHallofox()", {
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperties: () => ({
+          ENDPOINT: "https://example.invalid",
+          EMAIL_BATCH_SECRET: env.EMAIL_BATCH_SECRET,
+          OWNER_EMAIL: "legacy@example.invalid",
+        }),
+      }),
+    },
+    UrlFetchApp: {
+      fetch: (_, options) => {
+        assert.equal(
+          options.headers["x-reminder-token"],
+          env.EMAIL_BATCH_SECRET,
+        );
+        return {
+          getResponseCode: () => 200,
+          getContentText: () => JSON.stringify(batch),
+        };
+      },
+    },
+    MailApp: {
+      getRemainingDailyQuota: () => 10,
+      sendEmail: (...args) => mail.push(args),
+    },
+  });
+  assert.equal(mail.length, 2);
+  for (const [index, note] of batch.messages.entries()) {
+    assert.equal(mail[index][0], note.to);
+    assert.ok(mail[index][2].includes(note.url));
+    assert.ok(!mail[index][2].includes(batch.messages[1 - index].url));
+  }
+});
+
+test("a missing or multiple email address cannot redirect or suppress other claims", async () => {
+  const { request, env, members, claims, calls } = await scheduler();
+  for (const email of [
+    null,
+    "a@example.invalid,b@example.invalid",
+    "one@example.invalid",
+  ]) {
+    const user_id = randomUUID();
+    members.push({ user_id, email });
+    claims.set(user_id, claim());
+  }
+  const batch = await (await request("email", env.EMAIL_BATCH_SECRET)).json();
+  assert.equal(batch.failed, true);
+  assert.equal(batch.messages.length, 1);
+  assert.equal(batch.messages[0].to, members[2].email);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1][1].p_owner, members[2].user_id);
+});
+
+test("a broken push endpoint does not stop other phones or delete their schedules", async () => {
+  const { request, env, members, claims, calls, sent, removed } =
+    await scheduler();
+  for (const [endpoint, level] of [
+    ["https://fcm.googleapis.com/expired", "A1"],
+    ["https://example.invalid/", "C1"],
+    ["https://fcm.googleapis.com/active", "B2"],
+  ]) {
+    const user_id = randomUUID();
+    members.push({ user_id, email: null });
+    claims.set(user_id, { ...claim(level), subscription: { endpoint } });
+  }
+  assert.equal((await request("push", env.PUSH_JOB_SECRET)).status, 502);
+  assert.equal(calls[0][1].p_channel, "push");
+  assert.equal(sent.length, 2);
   assert.equal(sent[0][1].redirect, "error");
+  assert.equal(JSON.parse(sent[0][1].body).lesson, "A1-0");
+  assert.equal(JSON.parse(sent[1][1].body).lesson, "B2-0");
+  const expired = members[0].user_id;
   assert.deepEqual(removed, [
-    ["user_id", env.REMINDER_OWNER_ID],
-    ["preference_id", claim.preference],
+    ["user_id", expired],
+    ["preference_id", claims.get(expired).preference],
     ["channel", "push"],
   ]);
 });

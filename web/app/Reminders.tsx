@@ -49,11 +49,12 @@ async function enablePush() {
   });
 }
 
-async function unsubscribeLocally() {
+async function unsubscribeLocally(endpoint: string) {
   if (!supportsPush()) return;
   const registration = await navigator.serviceWorker.getRegistration();
   const subscription = await registration?.pushManager.getSubscription();
-  await subscription?.unsubscribe();
+  // A different learner may have signed in on this browser.
+  if (subscription?.endpoint === endpoint) await subscription.unsubscribe();
 }
 
 type Props = { client: SupabaseClient; userId: string };
@@ -65,6 +66,7 @@ export default function Reminders(props: Props) {
 
 function ReminderForm({ client, userId }: Props) {
   const [stored, setStored] = useState<Settings>(defaults);
+  const [phone, setPhone] = useState<string | null>(null);
   const [draft, setDraft] = useState<Settings>(defaults);
   const [status, setStatus] = useState<
     "loading" | "unavailable" | "saving" | "ready"
@@ -82,7 +84,9 @@ function ReminderForm({ client, userId }: Props) {
     const load = async () => {
       const { data, error } = await client
         .from("reminders")
-        .select("channel,weekdays,minute_of_day,time_zone,paused")
+        .select(
+          "channel,weekdays,minute_of_day,time_zone,paused,endpoint:subscription->>endpoint",
+        )
         .eq("user_id", userId)
         .maybeSingle();
       if (cancelled) return;
@@ -90,10 +94,12 @@ function ReminderForm({ client, userId }: Props) {
         setStatus("unavailable");
         return;
       }
-      const initial = data ?? {
+      const { endpoint, ...initial } = data ?? {
         ...defaults,
+        endpoint: null,
         time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       };
+      setPhone(endpoint);
       setStored(initial);
       setDraft(initial);
       setStatus("ready");
@@ -119,6 +125,7 @@ function ReminderForm({ client, userId }: Props) {
         ? { ...draft, paused: false }
         : { ...stored, paused: action === "pause" };
     let permissionFailed = false;
+    let nextPhone = phone;
     try {
       if (action !== "save") {
         const { error } = await client
@@ -130,6 +137,7 @@ function ReminderForm({ client, userId }: Props) {
           .single();
         if (error) throw error;
       } else if (next.channel === "off") {
+        nextPhone = null;
         const { error } = await client
           .from("reminders")
           .delete()
@@ -144,6 +152,7 @@ function ReminderForm({ client, userId }: Props) {
           subscription = (await enablePush()).toJSON();
           permissionFailed = false;
         }
+        nextPhone = subscription?.endpoint ?? null;
         const { error } = await client
           .from("reminders")
           .upsert({
@@ -154,10 +163,17 @@ function ReminderForm({ client, userId }: Props) {
           })
           .select("channel")
           .single();
+        if (error?.code === "23505" && next.channel === "push") {
+          setMessage(
+            "This browser already receives reminders for another account. Use a separate browser profile or device.",
+          );
+          return;
+        }
         if (error) throw error;
       }
       setDraft(next);
       setStored(next);
+      setPhone(nextPhone);
       setMessage(
         next.channel === "off"
           ? "Reminders turned off."
@@ -165,8 +181,8 @@ function ReminderForm({ client, userId }: Props) {
             ? "Reminders paused."
             : "Schedule saved. Delivery requires the cloud reminder job.",
       );
-      if (stored.channel === "push" && next.channel !== "push") {
-        await unsubscribeLocally().catch(() =>
+      if (phone && next.channel !== "push") {
+        await unsubscribeLocally(phone).catch(() =>
           setMessage(
             "Schedule saved. You can also clear this site’s notification permission in your browser.",
           ),
@@ -233,9 +249,9 @@ function ReminderForm({ client, userId }: Props) {
               <p>
                 {draft.channel === "push"
                   ? canPush
-                    ? "Enable on the phone you want to notify. This replaces any previous device."
+                    ? "Use your own phone or browser profile. This replaces your previous device. Turn reminders off before sharing a device."
                     : "Push needs a configured key and a supported HTTPS browser. On iPhone, open the app from the Home Screen. Email is also available."
-                  : "The owner’s Google Apps Script sends email to the address set in that script."}
+                  : "Reminders go to your verified Google email. The site operator’s Google account sends them and can see your address and lesson title."}
               </p>
               <fieldset disabled={disabled}>
                 <legend>Study days</legend>

@@ -2,7 +2,7 @@
 
 ## Product context
 
-Hallofox is an English-guided German study website for one learner. It must remain useful offline, with a portable copy and exportable progress even if every account disappears. Keep core study free of paid services. Treat the source repository and every static asset as public. Never embed personal data or secrets. Use the README for run commands and docs/architecture.md for boundaries and decisions.
+Hallofox is an English-guided German study website for a small group of friends. Keep cloud registration invitation-only, with ten spots including the organizer. Each learner controls their own progress and reminders. It must remain useful offline, with a portable copy and exportable progress even if every account disappears. Keep core study free of paid services. Treat the source repository and every static asset as public. Never embed personal data or secrets. Use the README for run commands and docs/architecture.md for boundaries and decisions.
 
 ## Making changes
 
