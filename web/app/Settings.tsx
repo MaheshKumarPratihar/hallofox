@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { Check, Cloud, Download, Upload, X } from "lucide-react";
 import { levels, type Level } from "./course";
 import {
@@ -11,7 +12,11 @@ import {
 } from "./storage";
 import { merge, sameUser } from "./merge";
 import { totalXP } from "./study";
-import type { Connection, Profile } from "./useProfile";
+import {
+  continueWithGoogle,
+  type Connection,
+  type Profile,
+} from "./useProfile";
 import Reminders from "./Reminders";
 
 export type Panel = "levels" | "goal" | "account" | "backup" | "reminders";
@@ -160,6 +165,29 @@ function Backups({
   );
 }
 
+function GoogleSignIn({ client }: { client: SupabaseClient }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <button
+        className="google-signin"
+        onClick={() => {
+          setFailed(false);
+          void continueWithGoogle(client).catch(() => setFailed(true));
+        }}
+      >
+        <img src="/assets/google-account.png" width={40} height={40} alt="" />
+        Continue with Google
+      </button>
+      {failed && (
+        <p role="alert">
+          Couldn’t start Google sign-in. Check your connection and try again.
+        </p>
+      )}
+    </>
+  );
+}
+
 function Account({
   profile,
   connection,
@@ -173,63 +201,76 @@ function Account({
   const { client, accountId } = connection;
   const [name, setName] = useState(user.name);
   const [message, setMessage] = useState("");
-  async function authenticate() {
-    if (!client) return;
+  async function signOut() {
+    if (!client || !accountId) return;
+    if (
+      status !== "Synced" &&
+      !confirm(
+        "Some changes may be unsynced. Export a backup before signing out. Sign out anyway?",
+      )
+    )
+      return;
     try {
-      if (accountId) {
-        if (
-          status !== "Synced" &&
-          !confirm(
-            "Some changes may be unsynced. Export a backup before signing out. Sign out anyway?",
-          )
-        )
-          return;
-        const { error } = await client.auth.signOut({ scope: "local" });
-        if (error) throw error;
-      } else {
-        const { error } = await client.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo: location.origin + "/",
-            queryParams: { prompt: "select_account" },
-          },
-        });
-        if (error) throw error;
-      }
+      const { error } = await client.auth.signOut({ scope: "local" });
+      if (error) throw error;
     } catch {
       setMessage(
         "Account service unavailable. Please reconnect and try again.",
       );
     }
   }
+  const nameForm = (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!validName(name.trim())) {
+          setMessage(
+            "Enter up to 24 letters, numbers, spaces or name punctuation.",
+          );
+          return;
+        }
+        update((u) => ({ ...u, name: name.trim() }));
+        close();
+      }}
+    >
+      <label htmlFor="name">
+        {client && !accountId ? "First name on this device" : "First name"}
+      </label>
+      <input
+        id="name"
+        required
+        maxLength={24}
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <button className="primary">Save changes</button>
+    </form>
+  );
   return (
     <div className="stack">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!validName(name.trim())) {
-            setMessage(
-              "Enter up to 24 letters, numbers, spaces or name punctuation.",
-            );
-            return;
-          }
-          update((u) => ({ ...u, name: name.trim() }));
-          close();
-        }}
-      >
-        <label htmlFor="name">First name</label>
-        <input
-          id="name"
-          required
-          maxLength={24}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button className="primary">Save changes</button>
-      </form>
-      <h3 className="mt-2">Account and sync</h3>
-      {client && accountId ? (
+      {client && !accountId ? (
         <>
+          <h3>Sign in or create an account</h3>
+          <p>
+            Your first sign-in creates your account. Then you can pick up where
+            you left off on any device.
+          </p>
+          <GoogleSignIn client={client} />
+          <p>
+            Already studied on this device? Import your progress from Backups
+            after signing in.
+          </p>
+          <details className="guest-profile">
+            <summary>Edit guest profile</summary>
+            {nameForm}
+          </details>
+        </>
+      ) : (
+        nameForm
+      )}
+      {client && accountId && (
+        <>
+          <h3 className="mt-2">Account and sync</h3>
           {connection.email && (
             <p className="break-all">
               Signed in as <bdi>{connection.email}</bdi>
@@ -237,7 +278,7 @@ function Account({
           )}
           <p>
             {status === "Account restricted"
-              ? "Cloud sync is unavailable for this account. Export a backup before signing out, then check your invitation."
+              ? "Cloud sync is unavailable for this account. Export a backup before signing out."
               : "Use Backups to import your device-only progress. On shared devices, use separate browser profiles for privacy."}
           </p>
           {collision ? (
@@ -265,18 +306,19 @@ function Account({
               Sync now
             </button>
           )}
+          <button className="secondary" onClick={() => void signOut()}>
+            Sign out
+          </button>
         </>
-      ) : (
-        <p>
-          {client
-            ? "Use your invited Google email. Your first sign-in creates your account. Device-only progress stays separate until you import it."
-            : "This edition saves to this browser. Use Backups to move your progress between devices."}
-        </p>
       )}
-      {client && (
-        <button className="secondary" onClick={() => void authenticate()}>
-          {accountId ? "Sign out" : "Sign in with Google"}
-        </button>
+      {!client && (
+        <>
+          <h3 className="mt-2">Account and sync</h3>
+          <p>
+            This edition saves to this browser. Use Backups to move your
+            progress between devices.
+          </p>
+        </>
       )}
       {message && <p role="alert">{message}</p>}
     </div>
@@ -370,9 +412,10 @@ export default function Settings({
           <h3>Study reminders</h3>
           <p>
             {connection.client
-              ? "Sign in with Google to set a reminder for your phone or email."
+              ? "Sign in or create an account to set a reminder for your phone or email."
               : "Reminders are off in this device-only edition. They require a configured online account and scheduler."}
           </p>
+          {connection.client && <GoogleSignIn client={connection.client} />}
         </div>
       )}
     </Dialog>

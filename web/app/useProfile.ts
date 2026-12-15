@@ -19,6 +19,18 @@ export type Connection = {
   email?: string;
 };
 
+export async function continueWithGoogle(client: SupabaseClient) {
+  if (!navigator.onLine) throw Error("Offline");
+  const { error } = await client.auth.signInWithOAuth({
+    provider: "google",
+    options: {
+      redirectTo: location.origin + "/",
+      queryParams: { prompt: "select_account" },
+    },
+  });
+  if (error) throw error;
+}
+
 // Supabase consumes a valid PKCE code before INITIAL_SESSION. Never display
 // provider-supplied error text or leave failed sign-in details in history.
 function failedSignIn() {
@@ -71,7 +83,7 @@ export function useConnection() {
         if (event === "INITIAL_SESSION" && failedSignIn()) {
           history.replaceState(history.state, "", location.pathname);
           setWarning(
-            "Google sign-in didn’t finish. Try again with your invited Google account or ask the organizer to check your email address.",
+            "Google sign-in didn’t finish. Try again or keep studying on this device.",
           );
         }
         if (
@@ -190,7 +202,7 @@ export function useProfile({ accountId: id, client }: Connection) {
         if (error?.code === "42501") return restricted();
         if (error) throw error;
         if (!row) {
-          // RLS hides a revoked account's row. Check membership before
+          // RLS hides a revoked account's row. Check access before
           // treating the absence as a first sync or a missing cloud copy.
           const access = await client.rpc("is_owner");
           if (!alive.current) return;

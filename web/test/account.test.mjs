@@ -29,6 +29,7 @@ function mount(client, suffix = "") {
     useRef: (current) => ({ current }),
   };
   const location = new URL("https://practice.example.org/" + suffix);
+  const navigator = { onLine: true };
   const module = {};
   runInNewContext(script, {
     module,
@@ -44,7 +45,7 @@ function mount(client, suffix = "") {
       setItem: (key, value) => storage.set(key, value),
     },
     window: { addEventListener() {}, setTimeout() {} },
-    navigator: { onLine: true },
+    navigator,
     process: {
       env: {
         NEXT_PUBLIC_SUPABASE_URL: "https://example.invalid",
@@ -52,8 +53,38 @@ function mount(client, suffix = "") {
       },
     },
   });
-  return { ...module.exports, location, updates, storage };
+  return { ...module.exports, location, navigator, updates, storage };
 }
+
+test("Google sign-up and returning users use the same account chooser", async () => {
+  let request;
+  const client = {
+    auth: {
+      signInWithOAuth: async (options) => {
+        request = options;
+        return { error: null };
+      },
+    },
+  };
+  const { continueWithGoogle } = mount(client, "?lesson=A1-0");
+  await continueWithGoogle(client);
+  assert.equal(request.provider, "google");
+  assert.equal(request.options.redirectTo, "https://practice.example.org/");
+  assert.equal(request.options.queryParams.prompt, "select_account");
+  client.auth.signInWithOAuth = async () => ({ error: new Error("failed") });
+  await assert.rejects(continueWithGoogle(client), /failed/);
+});
+
+test("offline sign-in stays on the page and portable study never starts Auth", async () => {
+  const { continueWithGoogle, navigator, location, updates, useConnection } =
+    mount({});
+  navigator.onLine = false;
+  await assert.rejects(continueWithGoogle({}), /Offline/);
+  location.href = "file:///Hallofox.html";
+  useConnection();
+  assert.deepEqual(Object.keys(updates[0]), []);
+  assert.equal(updates[1], true);
+});
 
 test("a failed Google callback shows fixed guidance and clears provider details", () => {
   const auth = {
@@ -71,7 +102,7 @@ test("a failed Google callback shows fixed guidance and clears provider details"
     useConnection();
     assert.equal(location.href, "https://practice.example.org/");
     assert.match(updates.join(" "), /Google/);
-    assert.doesNotMatch(updates.join(" "), /private/);
+    assert.doesNotMatch(updates.join(" "), /private|invit|approv/i);
   }
   const { useConnection, updates, location } = mount({ auth }, "?lesson=A1-0");
   useConnection();
@@ -82,7 +113,7 @@ test("a failed Google callback shows fixed guidance and clears provider details"
   );
 });
 
-test("only approved accounts can start sync or review a missing cloud copy", async () => {
+test("only accounts with sync access can start a profile or review a missing cloud copy", async () => {
   for (const [priorRevision, access, status] of [
     [0, { data: false }, "Account restricted"],
     [5, { data: false }, "Account restricted"],

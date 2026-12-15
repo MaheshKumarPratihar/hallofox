@@ -39,7 +39,7 @@ python3 -m http.server 4180 --bind 127.0.0.1 --directory out
 
 Use the Git repository as the source for [Cloudflare Pages](https://developers.cloudflare.com/pages/get-started/git-integration/). Set the root directory to `web`, the build command to `npm run build`, output directory to `out` and `NODE_VERSION` to `24`. Build at the origin root. Use a separate preview project for testing sign-in or use guest mode. Only publish after deciding whether to restrict access to the site. Anyone with a public site URL can view the built lessons.
 
-- [Google sign-in and Supabase sync for friends](docs/sync.md) covers ten invitation-only spots including the organizer, private progress, setup and recovery. Each approved learner registers by signing in with Google.
+- [Google sign-in and Supabase sync](docs/sync.md) covers one-time setup, private progress and recovery. Anyone can select **Sign in → Continue with Google** to register or return to an existing account.
 - [Optional email and phone reminders](docs/reminders.md) explains consent, scheduling, Edge Function secrets and channel setup. Deployment never schedules reminders by itself.
 - [Architecture and data ownership](docs/architecture.md) covers boundaries, compatibility, the sync model and design choices.
 - [Release and recovery checks](docs/release.md) describes the manual browser tests and backup drill.

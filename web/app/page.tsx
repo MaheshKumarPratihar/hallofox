@@ -148,6 +148,7 @@ function App({
   }, []);
 
   const hasName = user.name !== "Learner";
+  const showSignIn = connection.client && !connection.accountId;
   return (
     <>
       <header>
@@ -184,11 +185,18 @@ function App({
               {totalXP(user)} XP
             </button>
             <button
-              className="avatar"
+              className={showSignIn ? "sign-in" : "avatar"}
               onClick={() => setPanel("account")}
-              aria-label="Profile and settings"
+              aria-label={
+                showSignIn
+                  ? "Sign in or open profile and settings"
+                  : "Profile and settings"
+              }
+              aria-haspopup="dialog"
             >
-              {hasName ? (
+              {showSignIn ? (
+                "Sign in"
+              ) : hasName ? (
                 [...user.name][0].toUpperCase()
               ) : (
                 <UserRound size={22} />

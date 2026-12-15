@@ -163,3 +163,12 @@ insert into public.progress select id,
   from auth.users;
 \ir ../migrations/003_members.sql
 \ir members.sql
+
+-- Simulate one cloud account whose sync had been revoked before the upgrade.
+alter table auth.users add column banned_until timestamptz, add column deleted_at timestamptz;
+insert into auth.users(id,email,raw_app_meta_data,email_confirmed_at)
+  values ('00000000-0000-4000-8000-000000000002','friend@example.invalid','{"provider":"google"}',now());
+insert into public.progress select '00000000-0000-4000-8000-000000000002',data,1 from public.progress;
+delete from hallofox_private.members where spot=2;
+\ir ../migrations/004_google_signup.sql
+\ir google_signup.sql

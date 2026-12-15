@@ -163,6 +163,16 @@ nav [aria-current]:after {
   gap: 6px;
   white-space: nowrap;
 }
+.stats .sign-in {
+  border-radius: 12px;
+  padding: 0 14px;
+  min-height: 40px;
+  color: #56419b;
+  background: #e8e4ff;
+}
+.stats .sign-in:hover {
+  background: #dbd3ff;
+}
 .avatar {
   background: #e8e4ff;
   color: #6351a9;
@@ -1297,6 +1307,34 @@ dialog #toast {
 .settings [hidden] {
   display: none;
 }
+.google-signin {
+  width: 100%;
+  min-height: 44px;
+  padding: 2px 12px 2px 2px;
+  gap: 0;
+  background: #f2f2f2;
+  color: #1f1f1f;
+  font:
+    500 14px/20px "Google Sans",
+    Arial,
+    sans-serif;
+  border-radius: 22px;
+}
+.google-signin:hover {
+  box-shadow: 0 1px 5px #17263d38;
+}
+.guest-profile {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.guest-profile summary {
+  cursor: pointer;
+  color: #56419b;
+  font-weight: 800;
+}
+.guest-profile form {
+  margin-top: 12px;
+}
 .stack {
   display: flex;
   flex-direction: column;
@@ -1369,6 +1407,9 @@ footer button:hover {
   }
 }
 @media (max-width: 500px) {
+  .stats .sign-in {
+    padding: 0 9px;
+  }
   .settings-tabs button {
     padding: 10px 5px;
     font-size: 13px;

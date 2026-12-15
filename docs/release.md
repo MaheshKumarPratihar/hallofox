@@ -8,7 +8,7 @@ Use the clean install, formatting, type, test and build commands in the [README]
 2. Repeat a session with no speech voice, no microphone permission and reduced motion. Verify keyboard focus and the transcript fallback. Record a sample on a consenting device and check playback stops on exit. Toggle the story captions, seek, replay and answer the quiz.
 3. Wait for the offline indicator. Disconnect, reload and continue studying. Open the portable HTML from disk with no network. Check that the artwork and course are available. Launch the next build on the same origin, reload after worker activation and verify the saved lesson and backup.
 4. Export progress. On another browser, try a broken file, then the valid one. Confirm a preview before restoring and import twice. Check XP, saved phrases, errors and unfinished steps. Test with an old profile as well. Avoid clearing the original profile before confirming recovery.
-5. Test each enabled provider with isolated accounts. Follow [sync](sync.md) and [reminders](reminders.md) for stale writes, rejected invitations, isolation between two approved users, paused services and delivery controls. No notification should be sent by a build or unit test.
+5. Test each enabled provider with isolated accounts. Follow [sync](sync.md) and [reminders](reminders.md) for stale writes, first-time Google registration, returning learners, isolation between two users, paused services and delivery controls. No notification should be sent by a build or unit test.
 
 ## Personal archive
 
