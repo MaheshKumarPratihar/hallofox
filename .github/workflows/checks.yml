@@ -1,0 +1,51 @@
+name: Hallofox checks
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run format:check
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Hallofox-offline
+          path: web/dist/Hallofox.html
+          if-no-files-found: error
+          retention-days: 7
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test migrations on isolated Postgres
+        run: |
+          docker run --rm --network none --user postgres \
+            --mount "type=bind,src=$PWD/supabase,dst=/sql,readonly" \
+            postgres:16-alpine sh -ec '
+              initdb -D /tmp/pg -A trust >/dev/null
+              pg_ctl -D /tmp/pg -o "-k /tmp" -w start >/dev/null
+              psql -h /tmp -X -U postgres -f /sql/tests/local.sql
+            '
