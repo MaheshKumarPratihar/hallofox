@@ -19,6 +19,8 @@ import { entries, lessonCount, words } from "./catalog";
 import { dateKey, streak, totalXP } from "./study";
 import type { User } from "./storage";
 import { AudioButton } from "./Audio";
+import StoryShelf from "./StoryShelf";
+import "./greeting.css";
 
 export const modes = {
   listen: [
@@ -152,7 +154,10 @@ export function Bolt() {
 }
 
 export function Learn(
-  props: DashboardProps & { start: (level: Level, index: number) => void },
+  props: DashboardProps & {
+    start: (level: Level, index: number) => void;
+    seeAll: () => void;
+  },
 ) {
   const { user, start } = props;
   const { level, done, resume, lastLesson } = user;
@@ -170,6 +175,21 @@ export function Learn(
     <>
       <section className="hero">
         <div className="art" />
+        <svg className="flight" viewBox="0 0 220 100" aria-hidden="true">
+          <path
+            d="M5 88C66 97 120 29 78 30S82 119 189 21"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="3"
+            strokeDasharray="6 8"
+            strokeLinecap="round"
+          />
+          <g className="plane">
+            <path fill="#fff" d="M-25 -14L25 0 -25 14 -14 0Z" />
+            <path fill="#4692c7" d="M-14 0L25 0 -13 8 -20 16Z" />
+            <path fill="#88c3e8" d="M-13 6L25 0 -15 14Z" />
+          </g>
+        </svg>
         <div className="intro">
           <div className="eyebrow">
             {level} <span>•</span> LESSON {i + 1}
@@ -194,7 +214,11 @@ export function Learn(
             </span>
           </div>
         </div>
+        <div className="greeting">
+          <AudioButton text="Hallo!" showText />
+        </div>
       </section>
+      <StoryShelf key={level} level={level} seeAll={props.seeAll} />
       <div className="columns">
         <section>
           <div className="section-title">

@@ -33,7 +33,7 @@ import {
   Bolt,
 } from "./StudyViews";
 import Settings, { type Panel } from "./Settings";
-import Scenes from "./Scenes";
+import StoryShelf from "./StoryShelf";
 import LessonPlayer from "./LessonPlayer";
 
 const pages = {
@@ -241,12 +241,18 @@ function App({
             {profile.status} · Manage sync
           </button>
         )}
-        {page === "Learn" && <Learn {...common} start={openLesson} />}
+        {page === "Learn" && (
+          <Learn
+            {...common}
+            start={openLesson}
+            seeAll={() => visit("Stories")}
+          />
+        )}
         {page === "Practice" && <Practice user={user} begin={practice} />}
         {page === "Vocabulary" && (
           <Vocabulary key={level} user={user} bookmark={bookmark} />
         )}
-        {page === "Stories" && <Scenes key={level} level={level} />}
+        {page === "Stories" && <StoryShelf key={level} level={level} />}
         {page === "Progress" && (
           <Progress
             {...common}

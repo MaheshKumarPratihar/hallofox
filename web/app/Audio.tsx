@@ -73,6 +73,7 @@ export function speak(
 }
 
 type AudioProps = {
+  showText?: boolean;
   text: string;
   slow?: boolean;
   autoPlay?: boolean;
@@ -83,6 +84,7 @@ type AudioProps = {
 
 export function AudioButton({
   text,
+  showText,
   slow = false,
   autoPlay,
   disabled,
@@ -123,6 +125,7 @@ export function AudioButton({
         title={slow ? label : "Listen in German"}
         aria-label={onUnavailable ? label : label + " • " + text}
       >
+        {showText && <span lang="de">{text}</span>}
         {slow ? <Turtle size={21} /> : <Volume2 size={21} />}
       </button>
       {unavailable && (

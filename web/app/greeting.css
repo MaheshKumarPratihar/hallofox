@@ -1,0 +1,146 @@
+.greeting {
+  position: absolute;
+  right: 33%;
+  top: 15%;
+}
+.greeting .audio {
+  position: relative;
+  padding: 10px 18px;
+  gap: 10px;
+  width: auto;
+  height: auto;
+  color: #1b456c;
+  background: white;
+  border-radius: 20px;
+  box-shadow:
+    0 4px 0 #347ca520,
+    0 4px 18px #3a87a21a;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: -0.5px;
+}
+.greeting .audio::after {
+  content: "";
+  position: absolute;
+  width: 19px;
+  height: 18px;
+  background: white;
+  clip-path: polygon(0 0, 83% 0, 100% 100%);
+  bottom: -11px;
+  right: 17px;
+}
+.greeting .audio svg {
+  color: #2374ad;
+}
+.greeting .audio:hover {
+  box-shadow: 0 5px 16px #256aa237;
+  filter: none;
+}
+.greeting .audio:active {
+  transform: translateY(3px);
+}
+.flight {
+  position: absolute;
+  top: 11px;
+  right: 46%;
+  width: 14%;
+  pointer-events: none;
+}
+.plane {
+  offset-path: path("M5 88C66 97 120 29 78 30S82 119 189 21");
+  offset-distance: 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plane {
+    animation: arrive 2.4s ease-in-out;
+  }
+  .greeting .audio {
+    animation: hello 0.52s 0.35s backwards;
+    transform-origin: 90% bottom;
+  }
+  .greeting .audio:hover svg {
+    animation: listen 0.6s ease-out 2;
+  }
+}
+@keyframes arrive {
+  from {
+    offset-distance: 0;
+  }
+}
+@keyframes hello {
+  0% {
+    transform: scale(0);
+  }
+  74% {
+    transform: scale(1.09);
+  }
+}
+@keyframes listen {
+  45% {
+    transform: scale(1.22);
+  }
+}
+@media (max-width: 1050px) {
+  .greeting {
+    top: 19%;
+    right: 32%;
+  }
+  .greeting .audio {
+    font-size: 17px;
+    padding: 9px 14px;
+  }
+  .flight {
+    width: 12%;
+  }
+}
+@media (max-width: 920px) {
+  .flight {
+    display: none;
+  }
+  .greeting {
+    top: 12%;
+    right: 30%;
+  }
+  .greeting .audio {
+    font-size: 16px;
+    padding: 8px 11px;
+  }
+}
+@media (max-width: 650px) {
+  .greeting {
+    right: min(48%, 234px);
+    top: auto;
+    bottom: min(23vw, 115px);
+  }
+  .flight {
+    display: block;
+    top: auto;
+    right: 7%;
+    bottom: clamp(139px, 39vw, 194px);
+    width: min(28%, 135px);
+  }
+  .greeting .audio {
+    padding: 7px 12px;
+    font-size: 16px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  .greeting .audio svg {
+    width: 17px;
+  }
+  .greeting .audio::after {
+    width: 14px;
+    height: 14px;
+    bottom: -9px;
+  }
+  .hero .intro {
+    padding-bottom: clamp(139px, 39vw, 194px);
+  }
+  .hero .art {
+    width: min(98%, 480px);
+  }
+}
+
+.hero:has(.audio-notice) {
+  z-index: 1;
+}

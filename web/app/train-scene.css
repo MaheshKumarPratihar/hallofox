@@ -1,0 +1,18 @@
+.train-scene {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .train-scene .train-passing {
+    animation: train-pass linear infinite;
+  }
+}
+
+@keyframes train-pass {
+  to {
+    transform: translateX(-680px);
+  }
+}

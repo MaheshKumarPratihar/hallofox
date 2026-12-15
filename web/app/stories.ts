@@ -1,9 +1,11 @@
 import type { Level } from "./course";
 
+// Optional visual cues travel with the spoken line, including on replay and seek.
+type Cue = "gate" | "ears" | "duck" | "coffee" | "tea" | "cake";
 export type Story = {
   title: string;
   // Fina (the fox) and Bruno (the bear) alternate, starting with Fina.
-  lines: [german: string, english: string][];
+  lines: [german: string, english: string, cue?: Cue][];
   question: string;
   options: [string, string, string];
   correct: number;
@@ -18,11 +20,12 @@ export const stories: Record<Level, Story> = {
         "Was möchtest du trinken, Bruno?",
         "What would you like to drink, Bruno?",
       ],
-      ["Einen Kaffee, bitte. Und du?", "A coffee, please. And you?"],
-      ["Ich nehme einen Tee.", "I’ll have tea."],
+      ["Einen Kaffee, bitte. Und du?", "A coffee, please. And you?", "coffee"],
+      ["Ich nehme einen Tee.", "I’ll have tea.", "tea"],
       [
         "Möchtest du auch ein Stück Kuchen?",
         "Would you like a slice of cake too?",
+        "cake",
       ],
       ["Ja, aber das Stück ist sehr groß!", "Yes, but the slice is very big!"],
       ["Dann teilen wir es.", "Then let’s share it."],
