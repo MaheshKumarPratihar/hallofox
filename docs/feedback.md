@@ -1,12 +1,20 @@
 # Reviewing visitor feedback
 
-In the [Cloudflare dashboard](https://dash.cloudflare.com/), open **Storage & databases → D1 SQL database → hallofox-feedback → Studio**. Select the **feedback** table and sort by `created_at` descending. Times use UTC. Everyone with database read access can see messages, so keep that access limited.
+Sign in to Hallofox with Google. Open **Profile → Admin dashboard → Feedback**. The newest comments appear first, with timestamps in your local time. Each page shows up to 20 messages. Use the filters to find work by status and change the dropdown on a message to save a new status. If someone else changed it first, refresh before deciding whether to update it.
 
 1. Filter by `new` to see unread comments. Change the status to `reviewing` when you start investigating.
 2. Group similar requests. Prioritize a problem that blocks a lesson and requests that recur across learners. Write a short summary of the need and a test for the improvement. Keep raw comments and any personal details out of public issues.
 3. Use `planned` for accepted work, `done` after verifying a release, and `archived` for ideas you are setting aside. An archived row still contains its message. Remove unneeded information through your normal data review.
 
-The following read-only query shows the open suggestions.
+## Managing access
+
+The owner can open **Admin access**, enter someone’s exact Google account email, select **Grant access** and confirm. The recipient can sign in or reopen their profile to activate the grant. No invitation is sent. Check the email carefully before granting access since all admins can read all feedback.
+
+Admins can read and update feedback. Only the owner can view the admin list, grant or revoke access. **Revoke** removes both pending and active grants. The next server request checks the change. An already open dashboard refreshes every minute while visible. Revocation cannot recall copies already seen. The dashboard needs an internet connection and never saves feedback in a learner backup or offline cache.
+
+The Pages Function uses the signed-in bearer token to [retrieve the user from Supabase Auth](https://supabase.com/docs/reference/javascript/auth-getuser) and checks the confirmed account email against its verified [Google identity](https://supabase.com/docs/guides/auth/identities). Grants live separately in `feedback_admins`. First use binds an email grant to the Supabase user ID. Recreating an account requires a fresh grant. Only an authorized database operator can recover the owner binding after independently verifying the owner. Never commit owner information to the repository.
+
+Database operators still have direct access in Cloudflare. Limit those permissions. For recovery, this read-only query lists open suggestions in UTC.
 
 ```sql
 SELECT created_at, category, message, status, id
@@ -27,8 +35,9 @@ The app waits for a successful receipt. If connectivity fails, visitors can retr
 
 1. Create a dedicated D1 database. Run [feedback.sql](../web/scripts/feedback.sql) in its SQL console. This schema is separate from the Supabase progress database.
 2. In the Pages production settings, add a [D1 binding](https://developers.cloudflare.com/pages/functions/bindings/#d1-databases) called `FEEDBACK_DB`. Set the public build variable `NEXT_PUBLIC_FEEDBACK_ENABLED` to `true`. Leave both unset for static hosting and previews, or use a separate test database.
-3. Redeploy the Git project from the `web` root. Pages builds [the function](../web/functions/api/feedback.js) and reads [the route file](../web/public/_routes.json) from the export. Only `/api/feedback` invokes the function. Serving only the static files cannot collect submissions.
-4. Test sending as a guest. Check the row in Studio, verify that a read attempt returns 405 and remove only the test entry. Confirm that a failed request keeps the draft open. Automated endpoint tests use an in-memory SQLite fixture.
+3. Configure [Google sign-in](sync.md). The Pages runtime needs the same `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` as the frontend. In the new private database, initialize the sole owner with a parameterized query, `INSERT INTO feedback_admins(email,role) VALUES(lower(trim(?)), 'owner')`, passing the verified Google email privately. A unique index prevents adding another owner.
+4. Redeploy the Git project from the `web` root. The [route file](../web/public/_routes.json) runs Pages Functions only for [visitor submissions](../web/functions/api/feedback.js) and [admin actions](../web/functions/api/admin.js). Serving only static files cannot collect or review feedback.
+5. Test sending as a guest. Check the row in the dashboard and verify that guests and regular learners cannot access it. Use isolated accounts and test data for grant, edit and revoke checks. Automated endpoint tests use an in-memory SQLite fixture.
 
 The endpoint limits bodies to 8 KiB and accepts 30 new messages per rolling minute across the site. This bounds writes during bursts without maintaining per-person identifiers. Origin checks and volume limits cannot eliminate automated spam. Monitor the [Pages Functions](https://developers.cloudflare.com/pages/functions/pricing/) and [D1](https://developers.cloudflare.com/d1/platform/pricing/) quotas.
 

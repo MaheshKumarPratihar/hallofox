@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { inbox } from "./inbox.mjs";
 import test from "node:test";
 import { onRequest } from "../functions/api/feedback.js";
 
@@ -10,34 +9,6 @@ const draft = {
   category: "feature",
   message: "Add dictation.",
 };
-
-function inbox(t) {
-  const db = new DatabaseSync(":memory:");
-  t.after(() => db.close());
-  db.exec(
-    readFileSync(new URL("../scripts/feedback.sql", import.meta.url), "utf8"),
-  );
-  const FEEDBACK_DB = {
-    prepare(sql) {
-      const stmt = db.prepare(sql);
-      return {
-        bind: (...values) => ({
-          async run() {
-            const { changes } = stmt.run(...values);
-            return { success: true, meta: { changes } };
-          },
-          async first() {
-            return stmt.get(...values) ?? null;
-          },
-        }),
-      };
-    },
-  };
-  return {
-    env: { FEEDBACK_DB },
-    rows: () => db.prepare("SELECT * FROM feedback").all(),
-  };
-}
 
 function send(env, data = draft, headers = {}, method = "POST") {
   const request = new Request(origin + "/api/feedback", {

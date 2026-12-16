@@ -5,10 +5,12 @@ export default function Dialog({
   title,
   close,
   children,
+  className = "settings",
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Close while the element is still mounted so focus returns to its opener.
@@ -19,7 +21,7 @@ export default function Dialog({
   }, []);
   return (
     <dialog
-      className="settings"
+      className={className}
       aria-labelledby="modal-heading"
       ref={ref}
       onCancel={(e) => {

@@ -6,8 +6,8 @@
     "build": "next build --webpack && node scripts/build.mjs",
     "check": "tsc --noEmit",
     "test": "node --experimental-strip-types --test test/*.test.mjs",
-    "format": "prettier --write app test scripts functions",
-    "format:check": "prettier --check app test scripts functions"
+    "format": "prettier --write app test scripts functions server",
+    "format:check": "prettier --check app test scripts functions server"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

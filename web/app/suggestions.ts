@@ -5,6 +5,15 @@ export const topics = {
   other: "Other",
 };
 export const messageLimit = 1000;
+export const statuses = [
+  "new",
+  "reviewing",
+  "planned",
+  "done",
+  "archived",
+] as const;
+export type Status = (typeof statuses)[number];
+export const pageSize = 20;
 
 export type Suggestion = {
   id: string;

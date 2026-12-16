@@ -1,34 +1,11 @@
 import { validSuggestion } from "../../app/suggestions.ts";
-
-const byteLimit = 8192;
+import { readBody } from "../../server/request.js";
 
 function reply(status) {
   return Response.json(
     { received: status === 200 },
     { status, headers: { "Cache-Control": "no-store", Allow: "POST" } },
   );
-}
-
-// Bound the body even if the request has no Content-Length.
-async function readBody(request) {
-  if (Number(request.headers.get("Content-Length")) > byteLimit) return null;
-  const bytes = new Uint8Array(byteLimit);
-  let size = 0;
-  const reader = request.body?.getReader();
-  if (!reader) return "";
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done)
-      return new TextDecoder("utf-8", { fatal: true }).decode(
-        bytes.subarray(0, size),
-      );
-    if (size + value.length > byteLimit) {
-      await reader.cancel();
-      return null;
-    }
-    bytes.set(value, size);
-    size += value.length;
-  }
 }
 
 export async function onRequest({ request, env }) {

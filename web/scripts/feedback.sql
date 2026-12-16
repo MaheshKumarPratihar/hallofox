@@ -7,3 +7,12 @@ CREATE TABLE IF NOT EXISTS feedback (
 );
 
 CREATE INDEX IF NOT EXISTS feedback_recent ON feedback(created_at);
+
+CREATE TABLE IF NOT EXISTS feedback_admins (
+  email TEXT PRIMARY KEY NOT NULL CHECK (email = lower(trim(email))),
+  role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('owner', 'admin')),
+  user_id TEXT UNIQUE,
+  granted_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS feedback_one_owner ON feedback_admins(role) WHERE role = 'owner';
