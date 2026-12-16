@@ -6,6 +6,10 @@ import "./player.css";
 
 let current: (() => void) | undefined;
 
+export function stopSpeech() {
+  current?.();
+}
+
 // Only a listed local voice is safe for offline playback. Some browsers populate
 // that list asynchronously, so wait briefly before falling back to reading.
 export function speak(

@@ -13,9 +13,10 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { speak } from "./Audio";
+import { stopSpeech } from "./Audio";
 import type { Series } from "./StoryShelf";
 import type { Level } from "./course";
+import voices from "./voices.json";
 import "./scenes.css";
 
 const speakers = ["Fina", "Bruno"];
@@ -31,6 +32,9 @@ export default function StoryPlayer({
 }) {
   const { Scene, place, scripts } = show;
   const story = scripts[level];
+  const track = `${show.id}-${level}` as const;
+  const { cues } = voices[track];
+  const audio = useRef<HTMLAudioElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [line, setLine] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -38,7 +42,7 @@ export default function StoryPlayer({
   const [sound, setSound] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [replay, setReplay] = useState(0);
+  const [speed, setSpeed] = useState(1);
   const [quiz, showQuiz] = useState(false);
   const [answer, setAnswer] = useState<number>();
   const transcript = useRef<HTMLDivElement>(null);
@@ -47,16 +51,40 @@ export default function StoryPlayer({
 
   useLayoutEffect(() => {
     const element = dialog.current!;
+    const player = audio.current!;
+    const path = `/assets/voices/${track}.mp3`;
+    stopSpeech();
+    player.src = document.getElementById(path)?.textContent || path;
     element.showModal();
     const hide = () => {
       if (document.hidden) setPlaying(false);
     };
     document.addEventListener("visibilitychange", hide);
     return () => {
+      player.pause();
       element.close();
       document.removeEventListener("visibilitychange", hide);
     };
-  }, []);
+  }, [track]);
+
+  useLayoutEffect(() => {
+    const player = audio.current!;
+    player.playbackRate = speed;
+  }, [speed, unavailable]);
+
+  useLayoutEffect(() => {
+    const player = audio.current!;
+    if (!playing || unavailable) {
+      player.pause();
+      return;
+    }
+    player.play().catch((error) => {
+      if (audio.current !== player || error.name === "AbortError") return;
+      // Some mobile browsers require another tap within the dialog.
+      if (error.name === "NotAllowedError") setPlaying(false);
+      else setUnavailable(true);
+    });
+  }, [playing, unavailable]);
 
   useEffect(() => {
     const list = transcript.current;
@@ -71,35 +99,23 @@ export default function StoryPlayer({
     }
   }, [line, english, quiz]);
 
+  function finish() {
+    setPlaying(false);
+    setFinished(true);
+    showQuiz(true);
+  }
+
+  // Only a missing or undecodable track needs a timer. Muting keeps the
+  // normal media clock running so unmuting always resumes at the right word.
   useEffect(() => {
-    if (!playing) return;
-    let timer: number;
-    const schedule = (delay: number) => {
-      timer = window.setTimeout(() => {
-        if (last) {
-          setPlaying(false);
-          setFinished(true);
-          showQuiz(true);
-        } else setLine(line + 1);
-      }, delay);
-    };
-    const silent = () => schedule(Math.max(3200, de.split(" ").length * 560));
-    const stop = sound
-      ? speak(
-          de,
-          false,
-          () => {
-            setUnavailable(true);
-            setSound(false);
-          },
-          () => schedule(1100),
-        )
-      : silent();
-    return () => {
-      stop?.();
-      window.clearTimeout(timer);
-    };
-  }, [de, last, line, playing, sound, replay]);
+    if (!playing || !unavailable) return;
+    const delay = Math.max(3200, de.split(" ").length * 560) / speed;
+    const timer = window.setTimeout(() => {
+      if (last) finish();
+      else setLine(line + 1);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [de, last, line, playing, unavailable, speed]);
 
   function toggle() {
     if (finished) jump(0);
@@ -108,7 +124,7 @@ export default function StoryPlayer({
   }
 
   function jump(index: number) {
-    if (index === line) setReplay((count) => count + 1);
+    if (!unavailable) audio.current!.currentTime = cues[index];
     setLine(index);
     setFinished(false);
     showQuiz(false);
@@ -124,6 +140,26 @@ export default function StoryPlayer({
         close();
       }}
     >
+      <audio
+        ref={audio}
+        muted={!sound}
+        onError={() => setUnavailable(true)}
+        onTimeUpdate={({ currentTarget }) => {
+          if (unavailable) return;
+          const time = currentTarget.currentTime;
+          const next = cues.findIndex((start) => start > time + 0.001);
+          setLine(next === -1 ? cues.length - 1 : Math.max(0, next - 1));
+        }}
+        onPause={({ currentTarget }) => {
+          if (
+            currentTarget.paused &&
+            !currentTarget.ended &&
+            !currentTarget.error
+          )
+            setPlaying(false);
+        }}
+        onEnded={finish}
+      />
       <div className="scene-top">
         <div>
           <small>
@@ -131,17 +167,35 @@ export default function StoryPlayer({
           </small>
           <h2 id="story-title">{story.title}</h2>
         </div>
+        <select
+          aria-label="Playback speed"
+          value={speed}
+          onChange={(event) => setSpeed(Number(event.target.value))}
+        >
+          <option value="0.75">0.75×</option>
+          <option value="0.9">0.9×</option>
+          <option value="1">1×</option>
+        </select>
         <button
           type="button"
           className="audio"
           aria-label="German audio"
-          aria-pressed={sound}
+          aria-pressed={sound && !unavailable}
           onClick={() => {
-            setSound(!sound);
-            setUnavailable(false);
+            if (unavailable) {
+              const player = audio.current!;
+              player.load();
+              player.currentTime = cues[line];
+              setUnavailable(false);
+              setSound(true);
+            } else setSound(!sound);
           }}
         >
-          {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+          {sound && !unavailable ? (
+            <Volume2 size={20} />
+          ) : (
+            <VolumeX size={20} />
+          )}
         </button>
         <button
           type="button"
@@ -173,7 +227,7 @@ export default function StoryPlayer({
           <div
             className="scene-caption"
             data-speaker={line % 2}
-            aria-live={sound && playing ? "off" : "polite"}
+            aria-live={sound && playing && !unavailable ? "off" : "polite"}
             aria-atomic="true"
           >
             <small>{speakers[line % 2]}</small>
@@ -243,7 +297,8 @@ export default function StoryPlayer({
             </div>
             {unavailable && (
               <p className="scene-notice" role="status">
-                No local German voice available. Playing with captions.
+                Audio unavailable. Use the speaker button to retry or follow the
+                captions.
               </p>
             )}
           </div>
@@ -282,7 +337,10 @@ export default function StoryPlayer({
                   key={i}
                   type="button"
                   aria-current={i === line ? "true" : undefined}
-                  onClick={() => jump(i)}
+                  onClick={() => {
+                    jump(i);
+                    setPlaying(true);
+                  }}
                 >
                   <small>{speakers[i % 2]}</small>
                   <strong lang="de">{german}</strong>

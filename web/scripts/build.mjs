@@ -52,6 +52,7 @@ function inlineAsset(path) {
     ".png": "image/png",
     ".woff2": "font/woff2",
     ".woff": "font/woff",
+    ".mp3": "audio/mpeg",
   }[extname(path)];
   if (!mime) throw new Error("Unknown asset in portable build: " + path);
   return (
@@ -122,6 +123,13 @@ const bundle = await build({
   legalComments: "inline",
 });
 const foxUri = inlineAsset("/assets/fox.svg");
+// Non-executable data blocks let the player open just the selected track.
+const tracks = walk(join(out, "assets/voices"))
+  .filter((file) => file.endsWith(".mp3"))
+  .map((file) => {
+    const path = "/" + relative(out, file).split(sep).join("/");
+    return `<script type="audio/mpeg" id="${path}">${inlineAsset(path)}</script>`;
+  });
 const js = bundle.outputFiles[0].text.replaceAll("/assets/fox.svg", foxUri);
 
 const packages = new Map([["tailwindcss", "node_modules/tailwindcss"]]);
@@ -146,7 +154,7 @@ const escapeClosingTag = (text) =>
 const portable = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src blob: data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f8fafc">
 <title>Hallofox · German practice</title>
@@ -156,6 +164,7 @@ const portable = `<!doctype html>
 <div id="app"></div>
 <noscript>Enable JavaScript to practise German with Hallofox.</noscript>
 <template id="licenses"><pre>${escapeMarkup(credits)}</pre></template>
+${tracks.join("\n")}
 <script>${escapeClosingTag(js)}</script>
 </body></html>`;
 

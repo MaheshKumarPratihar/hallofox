@@ -333,8 +333,20 @@
   background: var(--bg);
   padding: 15px 6px;
 }
-.scene-top .audio {
+.scene-top select {
   margin-left: auto;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background-color: white;
+  color: var(--ink);
+  padding: 8px 6px;
+  min-height: 42px;
+  font-size: 15px;
+  font-weight: 750;
+}
+.scene-top h2 {
+  overflow-wrap: anywhere;
 }
 .scene-top small {
   text-transform: uppercase;
@@ -389,6 +401,10 @@
 }
 
 @media (max-width: 370px) {
+  .story-dialog .scene-top {
+    gap: 5px;
+    padding-inline: 0;
+  }
   .scenes .scene-buttons button {
     min-width: 32px;
   }

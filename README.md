@@ -7,7 +7,7 @@ Practise German with short English-guided lessons, a speaking recorder and anima
 1. Choose a level from A1 through C2, then open a lesson. Each of the 72 practice lessons has three bilingual phrases, listening, word order, translation and optional speaking.
 2. Save phrases to **Vocabulary**. **Practice** collects mistakes for another attempt. Open **Animated stories** on Learn to watch a short Berlin, café or train conversation at your current level. **All stories** offers 18 dialogues across A1–C2 without changing your lesson level. Each story has German captions, optional English, a clickable transcript and a quick check. Previews are silent and can be paused.
 3. In **Profile → Backups**, save a private JSON file before changing devices, origins or browser profiles. The file contains your learning history. Keep it outside this repository.
-4. German speech uses a local German voice if available. Install a German system voice if needed. Recording requires microphone permission and a supported secure context. Recordings stay in memory and disappear when you leave the exercise. Pronunciation is self-assessed.
+4. Animated stories include [two German voices](docs/narration.md) even offline. Use the speed menu for 0.75×, 0.9× or 1× and select any transcript line to hear it again. Other exercises use an installed German system voice if available. Recording requires microphone permission and a supported secure context. Recordings stay in memory and disappear when you leave the exercise. Pronunciation is self-assessed.
 
 This is practice material, not an accredited course. It has not been independently reviewed by a German educator.
 

@@ -32,6 +32,41 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+// Native audio players probe and seek with byte ranges. The cache always
+// holds the complete clip, so a seek also works with the network disabled.
+async function voiceResponse(request, cached) {
+  const range = request.headers.get("Range");
+  if (!range || cached.status !== 200) return cached;
+  const validator = request.headers.get("If-Range");
+  if (validator) {
+    const field = validator.startsWith('"') ? "ETag" : "Last-Modified";
+    if (validator !== cached.headers.get(field)) return cached;
+  }
+
+  // Ignore malformed, multipart and non-byte ranges.
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(range);
+  if (!match || (!match[1] && !match[2])) return cached;
+  const [, first, last] = match;
+  const clip = await cached.blob();
+  const size = clip.size;
+  const start = first ? Number(first) : Math.max(0, size - Number(last));
+  const end = first && last ? Math.min(Number(last), size - 1) : size - 1;
+  if (start > end) {
+    return new Response(null, {
+      status: 416,
+      headers: { "Content-Range": `bytes */${size}` },
+    });
+  }
+
+  const headers = new Headers(cached.headers);
+  headers.delete("Content-Encoding");
+  headers.delete("Transfer-Encoding");
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
+  headers.set("Content-Length", String(end - start + 1));
+  return new Response(clip.slice(start, end + 1), { status: 206, headers });
+}
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET" || request.headers.has("Authorization")) return;
@@ -47,7 +82,11 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(shell);
-      return (await cache.match(path, { ignoreVary: true })) ?? fetch(request);
+      const cached = await cache.match(path, { ignoreVary: true });
+      if (!cached) return fetch(request);
+      if (path.startsWith("/assets/voices/") && path.endsWith(".mp3"))
+        return voiceResponse(request, cached);
+      return cached;
     })(),
   );
 });

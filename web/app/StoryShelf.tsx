@@ -10,10 +10,10 @@ import StoryPlayer from "./StoryPlayer";
 import "./shelf.css";
 
 const series = [
-  { place: "Berlin", Scene: BerlinScene, scripts: berlin },
-  { place: "Café am Park", Scene: CafeScene, scripts: stories },
-  { place: "Im Zug", Scene: TrainScene, scripts: train },
-];
+  { id: "berlin", place: "Berlin", Scene: BerlinScene, scripts: berlin },
+  { id: "cafe", place: "Café am Park", Scene: CafeScene, scripts: stories },
+  { id: "train", place: "Im Zug", Scene: TrainScene, scripts: train },
+] as const;
 
 export type Series = (typeof series)[number];
 
@@ -87,6 +87,20 @@ export default function StoryShelf({
           );
         })}
       </div>
+      {!seeAll && (
+        <details className="story-credits">
+          <summary>Voice credits</summary>
+          Fina and Bruno use synthetic German speech made with Piper’s Kerstin
+          and Thorsten voices. We adjusted pacing and volume for listening
+          practice. Kerstin’s base model used the{" "}
+          <a href="https://www.openslr.org/109/">
+            Hi-Fi Multi-Speaker English TTS Dataset
+          </a>{" "}
+          by Evelina Bakhturina, Vitaly Lavrukhin, Boris Ginsburg and Yang Zhang
+          (2021), licensed under{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+        </details>
+      )}
       {selected && (
         <StoryPlayer {...selected} close={() => select(undefined)} />
       )}
