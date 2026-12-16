@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, type ReactNode } from "react";
+import { useState, useRef } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Check, Cloud, Download, Upload, X } from "lucide-react";
+import { Check, Cloud, Download, Upload } from "lucide-react";
 import { levels, type Level } from "./course";
 import {
   decodeBackup,
@@ -17,45 +17,10 @@ import {
   type Connection,
   type Profile,
 } from "./useProfile";
+import Dialog from "./Dialog";
 import Reminders from "./Reminders";
 
 export type Panel = "levels" | "goal" | "account" | "backup" | "reminders";
-
-function Dialog({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
-  return (
-    <dialog
-      className="settings"
-      aria-labelledby="modal-heading"
-      ref={ref}
-      onCancel={(e) => {
-        e.preventDefault();
-        close();
-      }}
-    >
-      <div className="section-title">
-        <h2 id="modal-heading">{title}</h2>
-        <button className="plain" aria-label="Close" onClick={close}>
-          <X size={23} />
-        </button>
-      </div>
-      {children}
-    </dialog>
-  );
-}
 
 function download(u: User) {
   const file = new Blob([encodeBackup(u)], { type: "application/json" });

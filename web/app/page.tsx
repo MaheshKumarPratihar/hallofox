@@ -35,6 +35,7 @@ import {
 import Settings, { type Panel } from "./Settings";
 import StoryShelf from "./StoryShelf";
 import LessonPlayer from "./LessonPlayer";
+import { useFeedback } from "./Feedback";
 
 const pages = {
   Learn: BookOpen,
@@ -74,6 +75,7 @@ function App({
   warning: string;
 }) {
   const profile = useProfile(connection);
+  const feedback = useFeedback();
   const { user, update } = profile;
   const [page, setPage] = useState<Page>("Learn");
   const [panel, setPanel] = useState<Panel>();
@@ -246,6 +248,7 @@ function App({
             {...common}
             start={openLesson}
             seeAll={() => visit("Stories")}
+            invitation={feedback?.invitation}
           />
         )}
         {page === "Practice" && <Practice user={user} begin={practice} />}
@@ -265,9 +268,11 @@ function App({
             {profile.error ? "Check storage" : profile.status}
             {offline && " · Available offline"}
           </button>
+          {feedback?.link}
           <button onClick={() => setPanel("backup")}>Back up progress</button>
         </footer>
       </main>
+      {feedback?.dialog}
       {panel && (
         <Settings
           panel={panel}

@@ -13,6 +13,7 @@ Next.js statically exports a React client. The hosted app and the portable HTML 
 | Browser | Audio, storage, Settings | Keep recordings temporary. Validate backups on entry. Expose a readable recovery path when storage or audio is unavailable. |
 | Sync | useProfile, merge | Save locally before attempting network I/O. Merge previously synced, current device and remote state with explicit conflict handling. |
 | Cloud | Supabase migrations and functions | Enforce ownership independently of the UI. Reminders use a private scheduler token and one atomic claim per local day. |
+| Feedback | Feedback, Pages Function, D1 | Accept guest suggestions separately from learner profiles. Only the Cloudflare dashboard and authorized administration tools can review them. |
 
 The lesson sequence varies by mode. The same player handles ordinary study, focused practice and mistake review. Browser and Supabase adapters isolate external APIs. Small components and callbacks keep the scoring and reconciliation policies independent of rendering. Prefer these seams over a dependency container or a second API server.
 

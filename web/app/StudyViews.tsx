@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight,
   Blocks,
@@ -157,6 +157,7 @@ export function Learn(
   props: DashboardProps & {
     start: (level: Level, index: number) => void;
     seeAll: () => void;
+    invitation?: ReactNode;
   },
 ) {
   const { user, start } = props;
@@ -218,6 +219,7 @@ export function Learn(
           <AudioButton text="Hallo!" showText />
         </div>
       </section>
+      {props.invitation}
       <StoryShelf key={level} level={level} seeAll={props.seeAll} />
       <div className="columns">
         <section>
