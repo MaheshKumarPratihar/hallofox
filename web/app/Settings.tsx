@@ -18,7 +18,7 @@ import {
   type Profile,
 } from "./useProfile";
 import Dialog from "./Dialog";
-import { AdminEntry, AdminDashboard, type Role } from "./AdminDashboard";
+import { AdminAccess } from "./AdminAccess";
 import Reminders from "./Reminders";
 
 export type Panel = "levels" | "goal" | "account" | "backup" | "reminders";
@@ -158,12 +158,10 @@ function Account({
   profile,
   connection,
   close,
-  openAdmin,
 }: {
   profile: Profile;
   connection: Connection;
   close: () => void;
-  openAdmin: (role: Role) => void;
 }) {
   const { user, update, status, sync, collision } = profile;
   const { client, accountId } = connection;
@@ -219,7 +217,7 @@ function Account({
       {client &&
         accountId &&
         process.env.NEXT_PUBLIC_FEEDBACK_ENABLED === "true" && (
-          <AdminEntry client={client} open={openAdmin} />
+          <AdminAccess client={client} />
         )}
       {client && !accountId ? (
         <>
@@ -316,11 +314,6 @@ export default function Settings({
 }: Props) {
   const { user, update } = profile;
   const [tab, setTab] = useState(panel);
-  const [admin, openAdmin] = useState<Role>();
-  if (admin && connection.client && connection.accountId)
-    return (
-      <AdminDashboard role={admin} client={connection.client} close={close} />
-    );
   if (panel === "levels")
     return (
       <Dialog title="Choose your German level" close={close}>
@@ -380,12 +373,7 @@ export default function Settings({
         ))}
       </div>
       {tab === "account" ? (
-        <Account
-          profile={profile}
-          connection={connection}
-          close={close}
-          openAdmin={openAdmin}
-        />
+        <Account profile={profile} connection={connection} close={close} />
       ) : tab === "backup" ? (
         <Backups profile={profile} accountId={connection.accountId} />
       ) : connection.client && connection.accountId ? (

@@ -145,6 +145,7 @@ function App({
       choose(level as Level);
       openLesson(level as Level, Number(index));
     } else if (params.get("settings") === "reminders") setPanel("reminders");
+    else if (params.get("settings") === "account") setPanel("account");
     else return;
     history.replaceState(null, "", location.pathname);
   }, []);

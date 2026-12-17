@@ -1285,6 +1285,15 @@ dialog #toast {
 .nav button {
   white-space: nowrap;
 }
+.admin-entry.secondary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #513b99;
+  background: #f2f0ff;
+  border-color: #e6e1ff;
+  text-decoration: none;
+}
 .settings {
   width: min(485px, 94%);
 }

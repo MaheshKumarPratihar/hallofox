@@ -131,6 +131,52 @@ test("only owner delegates, grants bind to a single account and revocation takes
   );
 });
 
+test("owner and delegated admins can delete only the confirmed feedback", async (t) => {
+  const { send, db } = setup(t);
+  db.exec(
+    "INSERT INTO feedback(id,category,message) VALUES ('second','other','Keep this')",
+  );
+  const { items } = await send("owner", list);
+  const removal = (item) => ({
+    action: "delete",
+    id: item.id,
+    previous: item.status,
+    created_at: item.created_at,
+  });
+  const first = removal(items[0]);
+  await send("owner", grant);
+  assert.deepEqual(await send("helper", first), { saved: true });
+  await send("helper", first, 409);
+  assert.deepEqual((await send("owner", list)).items, items.slice(1));
+  assert.deepEqual(await send("owner", removal(items[1])), { saved: true });
+  assert.deepEqual((await send("owner", list)).items, []);
+});
+
+test("deletion rejects missing permissions, invalid data and stale confirmations", async (t) => {
+  const { send } = setup(t);
+  const { id, created_at } = (await send("owner", list)).items[0];
+  const remove = { action: "delete", id, previous: "new", created_at };
+  await send(null, remove, 401);
+  await send("expired", remove, 401);
+  await send("learner", { ...remove, role: "owner" }, 403);
+  await send("owner", remove, 403, "https://other.example.org");
+  await send("owner", grant);
+  await send("helper", list);
+  await send("owner", { action: "revoke", email: helper });
+  await send("helper", remove, 403);
+  for (const invalid of [
+    { id: null },
+    { id: "" },
+    { previous: "unknown" },
+    { created_at: undefined },
+  ])
+    await send("owner", { ...remove, ...invalid }, 400);
+  await send("owner", { ...remove, created_at: "2020-01-01 00:00:00" }, 409);
+  await send("owner", update);
+  await send("owner", remove, 409);
+  assert.equal((await send("owner", list)).items[0].status, "planned");
+});
+
 test("feedback pages have stable ordering, server-side filters and bounded reads", async (t) => {
   const { send, db } = setup(t);
   for (let i = 0; i < 20; i++)

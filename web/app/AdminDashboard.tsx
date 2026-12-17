@@ -1,12 +1,8 @@
+"use client";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import {
-  ArrowRight,
-  Inbox,
-  RefreshCw,
-  ShieldCheck,
-  UserPlus,
-} from "lucide-react";
+import { Trash2, Inbox, RefreshCw, ShieldCheck, UserPlus } from "lucide-react";
 import Dialog from "./Dialog";
 import {
   pageSize,
@@ -15,107 +11,56 @@ import {
   type Status,
   type Suggestion,
 } from "./suggestions";
-import "./admin.css";
+import {
+  AdminAccess,
+  request,
+  AccessError,
+  InvalidInput,
+  Conflict,
+  type Role,
+} from "./AdminAccess";
+import { useConnection } from "./useProfile";
 
-export type Role = "owner" | "admin";
 type Item = Suggestion & { status: Status; created_at: string };
 type Member = { email: string; active: number };
 type View = { items: Item[]; more: boolean } | { members: Member[] };
 type Change =
+  | { action: "delete"; id: string; previous: Status; created_at: string }
   | { action: "status"; id: string; previous: Status; status: Status }
   | { action: "grant" | "revoke"; email: string };
 
-async function request(client: SupabaseClient, body: object) {
-  const {
-    data: { session },
-  } = await client.auth.getSession();
-  if (!session) throw new Error("Sign in again to check access.");
-  const response = await fetch("/api/admin", {
-    method: "POST",
-    credentials: "omit",
-    redirect: "error",
-    cache: "no-store",
-    signal: AbortSignal.timeout(12000),
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + session.access_token,
-    },
-    body: JSON.stringify(body),
-  });
-  if (response.status === 401 || response.status === 403)
-    throw new AccessError();
-  if (response.status === 400) throw new InvalidInput();
-  if (response.status === 409) throw new Conflict();
-  if (!response.ok) throw new Error();
-  return response.json();
-}
+const confirmations = {
+  grant: "Admin access granted.",
+  revoke: "Admin access revoked.",
+  status: "Status updated.",
+  delete: "Feedback deleted.",
+};
+const label = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-class AccessError extends Error {}
-class InvalidInput extends Error {}
-class Conflict extends Error {}
-
-export function AdminEntry({
-  client,
-  open,
-}: {
-  client: SupabaseClient;
-  open: (role: Role) => void;
-}) {
-  const [role, setRole] = useState<Role>();
-  const [failure, setFailure] = useState("");
-  const [attempt, retry] = useState(0);
-  useEffect(() => {
-    let active = true;
-    request(client, { action: "access" })
-      .then(({ role }) => {
-        if (active && (role === "owner" || role === "admin")) setRole(role);
-      })
-      .catch((error) => {
-        if (!active || !navigator.onLine) return;
-        setFailure(
-          error instanceof AccessError
-            ? "Couldn’t verify your Google sign-in. If this continues, sign in again."
-            : "Couldn’t check account permissions. Please try again.",
-        );
-      });
-    return () => {
-      active = false;
-    };
-  }, [client, attempt]);
-  if (failure)
+export default function AdminDashboard() {
+  const { connection } = useConnection();
+  if (!connection) return <p role="status">Opening Hallofox…</p>;
+  const { client, accountId } = connection;
+  if (!client || process.env.NEXT_PUBLIC_FEEDBACK_ENABLED !== "true")
+    return <p>Administration is unavailable on this site.</p>;
+  if (!accountId)
     return (
-      <div className="stack">
-        <p role="status">{failure}</p>
-        <button
-          className="secondary"
-          onClick={() => {
-            setFailure("");
-            retry((n) => n + 1);
-          }}
-        >
-          <RefreshCw size={17} /> Retry permission check
-        </button>
+      <div className="stack admin-guest">
+        <p>Sign in with the Google account that has admin access.</p>
+        <a className="secondary" href="/?settings=account">
+          Sign in to Hallofox
+        </a>
       </div>
     );
-  if (!role) return null;
   return (
-    <button className="admin-entry secondary" onClick={() => open(role)}>
-      <ShieldCheck size={20} /> Admin dashboard <ArrowRight size={18} />
-    </button>
+    <AdminAccess key={accountId} client={client}>
+      {(role) => <Dashboard client={client} role={role} />}
+    </AdminAccess>
   );
 }
 
-const label = (s: string) => s[0].toUpperCase() + s.slice(1);
-
-export function AdminDashboard({
-  role,
-  client,
-  close,
-}: {
-  role: Role;
-  client: SupabaseClient;
-  close: () => void;
-}) {
+function Dashboard({ role, client }: { role: Role; client: SupabaseClient }) {
+  const [pendingDelete, setPendingDelete] = useState<Item>();
   const [manage, setManage] = useState(false);
   const [filter, setFilter] = useState("all");
   const [offset, setOffset] = useState(0);
@@ -138,13 +83,7 @@ export function AdminDashboard({
           if (!receipt.saved) throw new Error();
           if (current !== sequence.current) return;
           if (change.action === "grant") setEmail("");
-          setNotice(
-            change.action === "grant"
-              ? "Admin access granted."
-              : change.action === "revoke"
-                ? "Admin access revoked."
-                : "Status updated.",
-          );
+          setNotice(confirmations[change.action]);
         }
         const result = await request(
           client,
@@ -173,7 +112,7 @@ export function AdminDashboard({
           e instanceof AccessError
             ? "Access unavailable. Check your Google account or ask the owner."
             : e instanceof Conflict
-              ? "Another admin changed this item. Refresh to see the latest status."
+              ? "This feedback changed or was deleted. Refresh to see the latest feedback."
               : "Couldn’t verify the latest data. Check your connection and refresh before retrying.",
         );
       } finally {
@@ -185,7 +124,6 @@ export function AdminDashboard({
 
   useEffect(() => {
     setView(undefined);
-    setNotice("");
     void refresh();
     return () => {
       sequence.current++;
@@ -198,11 +136,13 @@ export function AdminDashboard({
         sequence.current++;
         setView(undefined);
         setBusy(false);
+        setPendingDelete(undefined);
         setError("Reconnect to view the dashboard.");
       } else void refresh();
     };
     const timer = window.setInterval(() => {
-      if (!busy && !document.hidden && navigator.onLine) void refresh();
+      if (!busy && !pendingDelete && !document.hidden && navigator.onLine)
+        void refresh();
     }, 60000);
     document.addEventListener("visibilitychange", recheck);
     window.addEventListener("offline", recheck);
@@ -213,24 +153,27 @@ export function AdminDashboard({
       window.removeEventListener("offline", recheck);
       window.removeEventListener("online", recheck);
     };
-  }, [refresh, busy]);
+  }, [refresh, busy, pendingDelete]);
 
   function access(action: "grant" | "revoke", address: string) {
     const email = address.trim().toLowerCase();
     const prompt =
       action === "grant"
-        ? `Allow ${email} to read all visitor feedback and change its status?`
+        ? `Allow ${email} to read, change the status of, and permanently delete visitor feedback?`
         : `Remove admin access for ${email}?`;
     if (confirm(prompt)) void refresh({ action, email });
   }
 
   return (
-    <Dialog title="Admin dashboard" className="admin-dialog" close={close}>
+    <>
       <div className="admin-tools">
         <button
           disabled={busy}
           aria-pressed={!manage}
-          onClick={() => setManage(false)}
+          onClick={() => {
+            setNotice("");
+            setManage(false);
+          }}
         >
           <Inbox size={18} /> Feedback
         </button>
@@ -238,7 +181,10 @@ export function AdminDashboard({
           <button
             disabled={busy}
             aria-pressed={manage}
-            onClick={() => setManage(true)}
+            onClick={() => {
+              setNotice("");
+              setManage(true);
+            }}
           >
             <ShieldCheck size={18} /> Admin access
           </button>
@@ -276,6 +222,7 @@ export function AdminDashboard({
                 disabled={busy}
                 aria-pressed={filter === s}
                 onClick={() => {
+                  setNotice("");
                   setOffset(0);
                   setFilter(s);
                 }}
@@ -309,26 +256,36 @@ export function AdminDashboard({
                     </div>
                     <p dir="auto">{row.message}</p>
                   </div>
-                  <select
-                    aria-label={`Status of feedback ${offset + i + 1}`}
-                    disabled={busy}
-                    value={row.status}
-                    data-status={row.status}
-                    onChange={(event) =>
-                      void refresh({
-                        action: "status",
-                        id: row.id,
-                        previous: row.status,
-                        status: event.target.value as Status,
-                      })
-                    }
-                  >
-                    {statuses.map((s) => (
-                      <option key={s} value={s}>
-                        {label(s)}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="admin-actions">
+                    <select
+                      aria-label={`Status of feedback ${offset + i + 1}`}
+                      disabled={busy}
+                      value={row.status}
+                      data-status={row.status}
+                      onChange={(event) =>
+                        void refresh({
+                          action: "status",
+                          id: row.id,
+                          previous: row.status,
+                          status: event.target.value as Status,
+                        })
+                      }
+                    >
+                      {statuses.map((s) => (
+                        <option key={s} value={s}>
+                          {label(s)}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      disabled={busy}
+                      className="admin-delete"
+                      aria-label={`Delete feedback ${offset + i + 1}`}
+                      onClick={() => setPendingDelete(row)}
+                    >
+                      <Trash2 size={17} /> Delete
+                    </button>
+                  </div>
                 </article>
               ))}
               {(offset > 0 || view.more) && (
@@ -336,7 +293,11 @@ export function AdminDashboard({
                   <button
                     className="secondary"
                     disabled={busy || !offset}
-                    onClick={() => setOffset(offset - pageSize)}
+                    onClick={() => {
+                      setNotice("");
+                      setOffset(offset - pageSize);
+                      window.scrollTo(0, 0);
+                    }}
                   >
                     Previous
                   </button>
@@ -344,7 +305,11 @@ export function AdminDashboard({
                   <button
                     className="secondary"
                     disabled={busy || !view.more}
-                    onClick={() => setOffset(offset + pageSize)}
+                    onClick={() => {
+                      setNotice("");
+                      setOffset(offset + pageSize);
+                      window.scrollTo(0, 0);
+                    }}
                   >
                     Next
                   </button>
@@ -356,10 +321,10 @@ export function AdminDashboard({
       )}
       {manage && role === "owner" && view && "members" in view && (
         <>
-          <h3>Give admin access</h3>
+          <h2>Give admin access</h2>
           <p>
-            Admins can read all feedback and change its status. Only you can
-            manage access.
+            Admins can read all feedback, change its status and permanently
+            delete messages. Only you can manage access.
           </p>
           <form
             className="admin-grant"
@@ -387,7 +352,7 @@ export function AdminDashboard({
             Ask them to sign in with that Google account and open their profile.
             No invitation email is sent.
           </p>
-          <h3>Other admins</h3>
+          <h2>Other admins</h2>
           {!view.members.length && <p>Only you have access.</p>}
           {view.members.map((member) => (
             <div key={member.email} className="admin-item">
@@ -407,6 +372,43 @@ export function AdminDashboard({
           ))}
         </>
       )}
-    </Dialog>
+      {pendingDelete && (
+        <Dialog
+          title="Delete feedback?"
+          close={() => setPendingDelete(undefined)}
+          className="admin-confirm"
+        >
+          <p>
+            This will permanently delete the following message. You can’t undo
+            this action.
+          </p>
+          <blockquote dir="auto">{pendingDelete.message}</blockquote>
+          <div className="admin-actions">
+            <button
+              className="secondary"
+              onClick={() => setPendingDelete(undefined)}
+            >
+              Cancel
+            </button>
+            <button
+              className="secondary admin-danger"
+              disabled={busy}
+              onClick={() => {
+                const { id, created_at, status } = pendingDelete;
+                setPendingDelete(undefined);
+                void refresh({
+                  action: "delete",
+                  id,
+                  created_at,
+                  previous: status,
+                });
+              }}
+            >
+              Delete feedback
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
   );
 }

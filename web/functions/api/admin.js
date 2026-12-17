@@ -110,6 +110,29 @@ async function handle(db, actor, body) {
       : reply(409);
   }
 
+  if (body.action === "delete") {
+    const { id, previous, created_at } = body;
+    if (
+      typeof id !== "string" ||
+      !id ||
+      typeof created_at !== "string" ||
+      !created_at ||
+      !statuses.includes(previous)
+    )
+      return reply(400);
+    // Check the confirmed row and current membership in the same write.
+    const deleted = await db
+      .prepare(
+        `DELETE FROM feedback WHERE id = ? AND created_at = ? AND status = ?
+       AND EXISTS (SELECT 1 FROM feedback_admins WHERE user_id = ?)`,
+      )
+      .bind(id, created_at, previous, actor.id)
+      .run();
+    return deleted.meta.changes === 1
+      ? reply(200, { saved: true })
+      : reply(409);
+  }
+
   if (role !== "owner") return reply(403);
   if (body.action === "members") {
     const { results } = await db

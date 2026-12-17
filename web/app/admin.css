@@ -1,30 +1,45 @@
-.admin-dialog {
-  width: min(840px, 94vw);
-  padding-top: 0;
-  overscroll-behavior: contain;
+.admin-bar,
+.admin-page {
+  max-width: 980px;
+  gap: 8px;
 }
-.admin-dialog > .section-title {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+.admin-bar a,
+.admin-guest a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+.admin-bar a:last-child {
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.admin-bar a:hover,
+.admin-guest a:hover {
+  color: var(--burnt);
+}
+.admin-guest {
+  align-items: start;
+}
+.admin-page h1 {
+  margin: 32px 0 22px;
+}
+.admin-panel {
+  padding: 24px 28px;
   background: white;
-  padding: 20px 0 14px;
-  margin-bottom: 4px;
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  box-shadow: 0 5px 16px #17263d06;
 }
-.admin-dialog :is(button, select, input) {
-  scroll-margin-top: 76px;
-}
-.admin-entry.secondary {
-  color: #513b99;
-  background: #f2f0ff;
-  border-color: #e6e1ff;
-}
-.admin-dialog h3 {
+.admin-panel h2 {
   margin: 20px 0 8px;
+  font-size: 19px;
 }
-.admin-dialog p {
+.admin-panel p {
   font-size: 15px;
 }
+.admin-actions,
 .admin-tools,
 .admin-meta,
 .admin-pages,
@@ -101,10 +116,43 @@
   color: #5a41a0;
   font-size: 14px;
 }
-.admin-dialog article p {
+.admin-panel article p {
   color: var(--ink);
   font-size: 16px;
   white-space: pre-wrap;
+}
+.admin-actions {
+  justify-content: flex-end;
+  gap: 12px;
+}
+.admin-delete {
+  font-size: 14px;
+  color: #ae2837;
+  min-height: 42px;
+  padding: 8px;
+  border-radius: 12px;
+  gap: 6px;
+}
+.admin-delete:hover {
+  background: #fff0f1;
+}
+.admin-confirm blockquote {
+  overflow: auto;
+  max-height: 32dvh;
+  margin: 18px 0 22px;
+  border-radius: 12px;
+  padding: 14px;
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.admin-confirm .admin-danger {
+  background: #b42935;
+  color: white;
+  border-color: transparent;
+}
+.admin-confirm .admin-danger:hover {
+  background: #941b26;
 }
 .admin-item select {
   font: inherit;
@@ -139,7 +187,21 @@
 .admin-grant input {
   min-width: 0;
 }
-@media (max-width: 580px) {
+@media (max-width: 680px) {
+  .admin-panel {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .admin-page h1 {
+    margin: 22px 0 16px;
+    font-size: 26px;
+  }
+  .admin-item .admin-actions {
+    justify-content: space-between;
+  }
+  .admin-confirm .secondary {
+    padding-inline: 12px;
+  }
   .admin-item,
   .admin-grant {
     grid-template-columns: minmax(0, 1fr);
