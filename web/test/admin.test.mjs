@@ -41,6 +41,12 @@ function setup(t) {
   t.mock.method(globalThis, "fetch", async (url, options) => {
     assert.equal(String(url), "https://auth.example.org/auth/v1/user");
     assert.equal(options.headers.apikey, "test-key");
+    // The deployed Pages compatibility date rejects redirect: "error".
+    if (options.redirect === "error")
+      throw new TypeError("Invalid redirect value");
+    assert.equal(options.redirect, "manual");
+    if (options.headers.authorization === "Bearer redirected")
+      return Response.redirect("https://elsewhere.example.org/", 307);
     const user = users[options.headers.authorization.split(" ")[1]];
     return user ? Response.json(user) : new Response(null, { status: 401 });
   });
@@ -63,6 +69,16 @@ function setup(t) {
   }
   return { send, users, db };
 }
+
+test("Pages accepts the Auth request and never follows a redirect with credentials", async (t) => {
+  const { send, db } = setup(t);
+  await send("redirected", access, 503);
+  assert.equal(
+    db.prepare("SELECT user_id FROM feedback_admins").get().user_id,
+    null,
+  );
+  assert.deepEqual(await send("owner", access), { role: "owner" });
+});
 
 test("the server verifies Google identity and ignores client roles and profile metadata", async (t) => {
   const { send, users } = setup(t);

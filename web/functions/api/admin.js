@@ -20,7 +20,9 @@ async function actorFor(request, env) {
         authorization,
         apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
       },
-      redirect: "error",
+      // Pages supports manual redirects on older compatibility dates. A 3xx
+      // fails the response.ok check below without forwarding the bearer.
+      redirect: "manual",
     },
   );
   if ([401, 403].includes(response.status)) return null;

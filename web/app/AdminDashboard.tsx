@@ -62,25 +62,40 @@ export function AdminEntry({
   open: (role: Role) => void;
 }) {
   const [role, setRole] = useState<Role>();
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState("");
+  const [attempt, retry] = useState(0);
   useEffect(() => {
     let active = true;
     request(client, { action: "access" })
       .then(({ role }) => {
         if (active && (role === "owner" || role === "admin")) setRole(role);
       })
-      .catch(() => {
-        if (active && navigator.onLine) setFailed(true);
+      .catch((error) => {
+        if (!active || !navigator.onLine) return;
+        setFailure(
+          error instanceof AccessError
+            ? "Couldn’t verify your Google sign-in. If this continues, sign in again."
+            : "Couldn’t check account permissions. Please try again.",
+        );
       });
     return () => {
       active = false;
     };
-  }, [client]);
-  if (failed)
+  }, [client, attempt]);
+  if (failure)
     return (
-      <p role="status">
-        Couldn’t check account permissions. Reopen your profile to retry.
-      </p>
+      <div className="stack">
+        <p role="status">{failure}</p>
+        <button
+          className="secondary"
+          onClick={() => {
+            setFailure("");
+            retry((n) => n + 1);
+          }}
+        >
+          <RefreshCw size={17} /> Retry permission check
+        </button>
+      </div>
     );
   if (!role) return null;
   return (
